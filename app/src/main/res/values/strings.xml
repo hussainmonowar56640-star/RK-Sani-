@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">আর কে সানি</string>
+    <string name="app_name">Rk Shops</string>
     <string name="owner_name">আর কে সানি</string>
-    <string name="owner_role">অ্যাপ মালিক ও কালার আর্টিস্ট</string>
-    <string name="studio_tagline">লগইন ছাড়াই ফটো-ভিডিও কালার, শপ, ভল্ট ও সরাসরি মেসেজ</string>
+    <string name="owner_role">মালিক ও অ্যাডমিন • Rk Shops</string>
+    <string name="studio_tagline">প্রিমিয়াম শপ, মালিক অ্যাডমিন কন্ট্রোল ও এআই সাপোর্ট</string>
 
     <string name="nav_studio">স্টুডিও</string>
     <string name="nav_shop">দোকান</string>

@@ -1,4 +1,4 @@
-name: Build RK Sani Studio APK
+name: Build Rk Shops APK
 
 on:
   push:
@@ -39,7 +39,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RK-Sani-Studio-APK
+          name: Rk-Shops-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
@@ -47,8 +47,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-apk
-          name: RK Sani Studio APK (Direct Download)
-          body: নিচে থাকা **app-debug.apk** ফাইলে ট্যাপ করলেই সরাসরি ফোনে ডাউনলোড ও ইনস্টল করতে পারবেন।
+          name: Rk Shops APK (Direct Download)
+          body: নিচে থাকা **app-debug.apk** ফাইলে ট্যাপ করলেই সরাসরি ফোনে **Rk Shops** ডাউনলোড ও ইনস্টল করতে পারবেন।
           files: app/build/outputs/apk/debug/app-debug.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

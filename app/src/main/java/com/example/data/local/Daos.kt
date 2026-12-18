@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ProductDao {
-    @Query("SELECT * FROM products ORDER BY createdAt DESC")
+    @Query("SELECT * FROM products ORDER BY isFeatured DESC, createdAt DESC")
     fun observeAll(): Flow<List<ProductEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -25,8 +25,44 @@ interface ProductDao {
     @Delete
     suspend fun delete(product: ProductEntity)
 
+    @Query("UPDATE products SET isFavorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(id: Long, favorite: Boolean)
+
+    @Query("UPDATE products SET inStock = :inStock WHERE id = :id")
+    suspend fun setInStock(id: Long, inStock: Boolean)
+
     @Query("SELECT COUNT(*) FROM products")
     suspend fun count(): Int
+}
+
+@Dao
+interface CartDao {
+    @Query("SELECT * FROM cart_items ORDER BY addedAt DESC")
+    fun observeAll(): Flow<List<CartItemEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: CartItemEntity)
+
+    @Query("SELECT * FROM cart_items WHERE productId = :productId LIMIT 1")
+    suspend fun getByProductId(productId: Long): CartItemEntity?
+
+    @Query("DELETE FROM cart_items WHERE productId = :productId")
+    suspend fun remove(productId: Long)
+
+    @Query("DELETE FROM cart_items")
+    suspend fun clearAll()
+}
+
+@Dao
+interface OrderDao {
+    @Query("SELECT * FROM orders ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<OrderEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(order: OrderEntity): Long
+
+    @Delete
+    suspend fun delete(order: OrderEntity)
 }
 
 @Dao

@@ -6,12 +6,20 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [ProductEntity::class, VaultFileEntity::class, ChatMessageEntity::class],
-    version = 1,
+    entities = [
+        ProductEntity::class,
+        CartItemEntity::class,
+        OrderEntity::class,
+        VaultFileEntity::class,
+        ChatMessageEntity::class
+    ],
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun productDao(): ProductDao
+    abstract fun cartDao(): CartDao
+    abstract fun orderDao(): OrderDao
     abstract fun vaultFileDao(): VaultFileDao
     abstract fun chatMessageDao(): ChatMessageDao
 
@@ -24,7 +32,7 @@ abstract class AppDatabase : RoomDatabase() {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
-                    "rk_sani_studio.db"
+                    "rk_shops.db"
                 )
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()

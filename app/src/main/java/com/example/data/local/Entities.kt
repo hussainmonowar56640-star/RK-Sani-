@@ -9,11 +9,37 @@ data class ProductEntity(
     val name: String,
     val category: String,
     val priceTaka: Double,
+    val originalPriceTaka: Double = 0.0,
     val description: String,
+    val highlights: String = "",
+    val badge: String = "", // e.g. "নতুন", "অফার", "বেস্টসেলার"
     val imagePath: String = "",
     val drawableKey: String = "",
     val inStock: Boolean = true,
-    val sellerNote: String = "আর কে সানি স্টুডিও",
+    val isFeatured: Boolean = false,
+    val isFavorite: Boolean = false,
+    val sellerNote: String = "Rk Shops • আর কে সানি",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "cart_items")
+data class CartItemEntity(
+    @PrimaryKey val productId: Long,
+    val quantity: Int = 1,
+    val addedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "orders")
+data class OrderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val orderCode: String,
+    val customerName: String,
+    val customerPhone: String,
+    val deliveryAddress: String,
+    val note: String = "",
+    val itemsSummary: String,
+    val totalTaka: Double,
+    val status: String = "WhatsApp-এ পাঠানো হয়েছে",
     val createdAt: Long = System.currentTimeMillis()
 )
 
@@ -23,7 +49,7 @@ data class VaultFileEntity(
     val displayName: String,
     val localPath: String,
     val mimeType: String,
-    val fileType: String, // "image", "video", "document", "audio"
+    val fileType: String,
     val sizeBytes: Long,
     val note: String = "",
     val isPinned: Boolean = false,
@@ -38,6 +64,6 @@ data class ChatMessageEntity(
     val attachmentPath: String = "",
     val attachmentName: String = "",
     val attachmentMime: String = "",
-    val tag: String = "", // e.g. "অর্ডার", "ফটো কালার", "সাধারণ"
+    val tag: String = "",
     val sentAt: Long = System.currentTimeMillis()
 )

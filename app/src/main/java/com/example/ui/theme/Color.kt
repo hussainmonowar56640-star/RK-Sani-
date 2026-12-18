@@ -2,53 +2,55 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Primary: Sunset Coral / Warm Studio Amber
-val CoralPrimary = Color(0xFFFF6B35)
-val CoralPrimaryDark = Color(0xFFFF8A5C)
-val OnCoralPrimary = Color(0xFF1A0A03)
-val CoralContainerDark = Color(0xFF4A2011)
-val OnCoralContainerDark = Color(0xFFFFDBCE)
-val CoralContainerLight = Color(0xFFFFE4D8)
-val OnCoralContainerLight = Color(0xFF3E1404)
+// Primary: Royal Amber Gold (luxury commerce accent)
+val GoldPrimary = Color(0xFFF5A623)
+val GoldPrimaryLight = Color(0xFFB87400)
+val OnGoldPrimary = Color(0xFF241600)
+val GoldContainerDark = Color(0xFF3D2905)
+val OnGoldContainerDark = Color(0xFFFFDF9E)
+val GoldContainerLight = Color(0xFFFFECC4)
+val OnGoldContainerLight = Color(0xFF382300)
 
-// Secondary: Luminous Studio Teal
-val TealSecondary = Color(0xFF00C2A8)
-val TealSecondaryLight = Color(0xFF008573)
-val OnTealDark = Color(0xFF00211B)
-val TealContainerDark = Color(0xFF063B34)
-val OnTealContainerDark = Color(0xFF9DF2E4)
-val TealContainerLight = Color(0xFFCCF5EE)
-val OnTealContainerLight = Color(0xFF00372F)
+// Secondary: Crisp Boutique Teal (trust, verified owner, AI assistant)
+val TealSecondary = Color(0xFF14B8A6)
+val TealSecondaryLight = Color(0xFF007D70)
+val OnTealDark = Color(0xFF00201C)
+val TealContainerDark = Color(0xFF073A35)
+val OnTealContainerDark = Color(0xFF9BF5EA)
+val TealContainerLight = Color(0xFFCBF7F1)
+val OnTealContainerLight = Color(0xFF003731)
 
-// Tertiary: Electric Gold
-val GoldTertiary = Color(0xFFF6B93B)
-val GoldTertiaryLight = Color(0xFFB57F00)
-val OnGoldDark = Color(0xFF2B1C00)
-val GoldContainerDark = Color(0xFF473104)
-val OnGoldContainerDark = Color(0xFFFFDFA0)
-val GoldContainerLight = Color(0xFFFFECC2)
-val OnGoldContainerLight = Color(0xFF382600)
+// Tertiary: Soft Champagne Ivory
+val ChampagneTertiary = Color(0xFFE6C88C)
+val ChampagneTertiaryLight = Color(0xFF7D622D)
+val OnChampagneDark = Color(0xFF261C06)
+val ChampagneContainerDark = Color(0xFF3A2F18)
+val OnChampagneContainerDark = Color(0xFFFFE7BA)
 
-// Dark Obsidian Studio Surfaces
-val StudioObsidian = Color(0xFF0E1117)
-val StudioSurfaceDark = Color(0xFF161A23)
-val StudioSurfaceHighDark = Color(0xFF1E2430)
-val StudioSurfaceHighestDark = Color(0xFF272F3E)
-val StudioOutlineDark = Color(0xFF333D4F)
-val StudioOnSurfaceDark = Color(0xFFECEFF4)
-val StudioOnSurfaceVariantDark = Color(0xFF9DA7B8)
+// WhatsApp Direct Brand Green
+val WhatsAppGreen = Color(0xFF25D366)
+val OnWhatsAppGreen = Color(0xFF042410)
 
-// Light Warm Ivory Surfaces
-val StudioIvory = Color(0xFFFAF8F5)
-val StudioSurfaceLight = Color(0xFFFFFFFF)
-val StudioSurfaceHighLight = Color(0xFFF2EFEA)
-val StudioSurfaceHighestLight = Color(0xFFE9E4DC)
-val StudioOutlineLight = Color(0xFFD5CFC6)
-val StudioOnSurfaceLight = Color(0xFF1A1D24)
-val StudioOnSurfaceVariantLight = Color(0xFF5A6270)
+// Deep Midnight Slate Surfaces (harmonized with logo #0C172B)
+val MidnightBg = Color(0xFF0B111C)
+val MidnightSurface = Color(0xFF131B2A)
+val MidnightSurfaceHigh = Color(0xFF1B2538)
+val MidnightSurfaceHighest = Color(0xFF232F46)
+val MidnightOutline = Color(0xFF2F3E59)
+val MidnightOnSurface = Color(0xFFF3F6FB)
+val MidnightOnSurfaceVariant = Color(0xFF9AA8BE)
+
+// Light Warm Pearl Surfaces
+val PearlBg = Color(0xFFF8F6F1)
+val PearlSurface = Color(0xFFFFFFFF)
+val PearlSurfaceHigh = Color(0xFFF1EDE5)
+val PearlSurfaceHighest = Color(0xFFE7E1D6)
+val PearlOutline = Color(0xFFD2CBBF)
+val PearlOnSurface = Color(0xFF161B24)
+val PearlOnSurfaceVariant = Color(0xFF566174)
 
 // Semantic
-val ErrorRedDark = Color(0xFFFF6E6E)
-val ErrorContainerDark = Color(0xFF4D1A1A)
+val ErrorRedDark = Color(0xFFFF6B6B)
+val ErrorContainerDark = Color(0xFF4C1818)
 val ErrorRedLight = Color(0xFFBA1A1A)
 val ErrorContainerLight = Color(0xFFFFDAD6)
