@@ -1,8 +1,11 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,12 +27,14 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -40,7 +45,6 @@ import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -76,15 +80,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.cloud.CloudProductModel
+import coil.compose.AsyncImage
 import com.example.data.cloud.OWNER_WHATSAPP_RAW
 import com.example.data.cloud.WhatsAppHelper
-import com.example.ui.CloudUiState
+import com.example.data.local.ProductEntity
 import com.example.ui.StudioViewModel
 import com.example.ui.components.StudioEmptyState
 import com.example.ui.components.StudioPillTag
 import com.example.ui.components.drawableResForKey
 import com.example.ui.components.formatPriceTaka
+import java.io.File
 
 private val shopCategories = listOf(
     "সব",
@@ -95,12 +100,6 @@ private val shopCategories = listOf(
     "অন্যান্য"
 )
 
-private val artworkChoices = listOf(
-    "img_product_lut" to "লেন্স ও প্রিজম",
-    "img_studio_sample" to "গোল্ডেন রিভার",
-    "img_studio_banner" to "স্টুডিও ডেস্ক"
-)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShopScreen(
@@ -109,18 +108,17 @@ fun ShopScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val productsState by viewModel.cloudProductsState.collectAsStateWithLifecycle()
+    val products by viewModel.products.collectAsStateWithLifecycle()
     val searchQuery by viewModel.shopSearch.collectAsStateWithLifecycle()
     val selectedCategory by viewModel.shopCategory.collectAsStateWithLifecycle()
 
     var showEditorSheet by remember { mutableStateOf(false) }
-    var editingProduct by remember { mutableStateOf<CloudProductModel?>(null) }
-    var detailProduct by remember { mutableStateOf<CloudProductModel?>(null) }
-    var pendingDelete by remember { mutableStateOf<CloudProductModel?>(null) }
+    var editingProduct by remember { mutableStateOf<ProductEntity?>(null) }
+    var detailProduct by remember { mutableStateOf<ProductEntity?>(null) }
+    var pendingDelete by remember { mutableStateOf<ProductEntity?>(null) }
 
-    val allProducts = (productsState as? CloudUiState.Success)?.data ?: emptyList()
-    val filteredProducts = remember(allProducts, searchQuery, selectedCategory) {
-        allProducts.filter { item ->
+    val filteredProducts = remember(products, searchQuery, selectedCategory) {
+        products.filter { item ->
             val catOk = selectedCategory == "সব" || item.category == selectedCategory
             val q = searchQuery.trim().lowercase()
             val queryOk = q.isEmpty() ||
@@ -174,7 +172,7 @@ fun ShopScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "ক্লাউডে পণ্য বিক্রি ও অর্ডার করুন • WA: $OWNER_WHATSAPP_RAW",
+                                    text = "পণ্য বিক্রি করুন ও সরাসরি অর্ডার করুন • WA: $OWNER_WHATSAPP_RAW",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -238,55 +236,29 @@ fun ShopScreen(
                 }
             }
 
-            when (productsState) {
-                CloudUiState.Loading -> {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(48.dp),
-                            contentAlignment = Alignment.Center
-                        ) { CircularProgressIndicator() }
-                    }
-                }
-                is CloudUiState.Error -> {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        StudioEmptyState(
-                            icon = Icons.Rounded.ShoppingBag,
-                            title = "পণ্য লোড করা যায়নি",
-                            description = (productsState as CloudUiState.Error).message
-                        )
-                    }
-                }
-                is CloudUiState.Success -> {
-                    if (filteredProducts.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            StudioEmptyState(
-                                icon = Icons.Rounded.ShoppingBag,
-                                title = "কোনো পণ্য পাওয়া যায়নি",
-                                description = "নতুন পণ্য বিক্রি করতে নিচের \"পণ্য যোগ করুন\" বাটনে ট্যাপ করুন।",
-                                action = {
-                                    Button(
-                                        onClick = {
-                                            editingProduct = null
-                                            showEditorSheet = true
-                                        }
-                                    ) {
-                                        Icon(Icons.Rounded.Add, contentDescription = null)
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("পণ্য যোগ করুন")
-                                    }
+            if (filteredProducts.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    StudioEmptyState(
+                        icon = Icons.Rounded.ShoppingBag,
+                        title = "কোনো পণ্য পাওয়া যায়নি",
+                        description = "নতুন পণ্য বিক্রি করতে নিচের \"পণ্য যোগ করুন\" বাটনে ট্যাপ করুন।",
+                        action = {
+                            Button(
+                                onClick = {
+                                    editingProduct = null
+                                    showEditorSheet = true
                                 }
-                            )
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = null)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("পণ্য যোগ করুন")
+                            }
                         }
-                    } else {
-                        items(filteredProducts, key = { it.id }) { product ->
-                            CloudProductGridCard(
-                                product = product,
-                                onClick = { detailProduct = product }
-                            )
-                        }
-                    }
+                    )
+                }
+            } else {
+                items(filteredProducts, key = { it.id }) { product ->
+                    ProductGridCard(product = product, onClick = { detailProduct = product })
                 }
             }
         }
@@ -311,25 +283,21 @@ fun ShopScreen(
     }
 
     detailProduct?.let { product ->
-        val canManage = viewModel.isOwner || product.userId == viewModel.currentUserId
         ModalBottomSheet(
             onDismissRequest = { detailProduct = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
-            CloudProductDetailSheet(
+            ProductDetailSheet(
                 product = product,
-                canManage = canManage,
                 onOrderInApp = {
                     detailProduct = null
                     viewModel.orderProductViaChat(product)
                 },
                 onOrderWhatsApp = {
-                    val priceText = formatPriceTaka(product.priceTaka)
-                    val ok = WhatsAppHelper.openOwnerWhatsApp(
-                        context,
-                        "আসসালামু আলাইকুম আর কে সানি ভাই, আমি \"${product.name}\" ($priceText) পণ্যটি অর্ডার করতে চাই।"
+                    val msg = viewModel.formatWhatsAppMessage(
+                        "আসসালামু আলাইকুম আর কে সানি ভাই, আমি \"${product.name}\" (${formatPriceTaka(product.priceTaka)}) পণ্যটি অর্ডার করতে চাই।"
                     )
-                    if (!ok) {
+                    if (!WhatsAppHelper.openOwnerWhatsApp(context, msg)) {
                         viewModel.notifyMessage("হোয়াটসঅ্যাপ খোলা যায়নি ($OWNER_WHATSAPP_RAW)")
                     }
                 },
@@ -351,10 +319,10 @@ fun ShopScreen(
             onDismissRequest = { showEditorSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
-            CloudProductEditorSheet(
+            ProductEditorSheet(
                 existing = editingProduct,
                 onDismiss = { showEditorSheet = false },
-                onSave = { name, cat, price, desc, inStock, drawKey ->
+                onSave = { name, cat, price, desc, inStock, imageUri ->
                     viewModel.saveProduct(
                         existing = editingProduct,
                         name = name,
@@ -362,7 +330,7 @@ fun ShopScreen(
                         priceTaka = price,
                         description = desc,
                         inStock = inStock,
-                        drawableKey = drawKey
+                        imageUri = imageUri
                     )
                     showEditorSheet = false
                 }
@@ -374,31 +342,24 @@ fun ShopScreen(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text("পণ্যটি মুছে ফেলবেন?") },
-            text = { Text("\"${product.name}\" ক্লাউড শপ থেকে স্থায়ীভাবে মুছে যাবে।") },
+            text = { Text("\"${product.name}\" শপ তালিকা থেকে স্থায়ীভাবে মুছে যাবে।") },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.deleteProduct(product.id)
+                        viewModel.deleteProduct(product)
                         pendingDelete = null
                     }
-                ) {
-                    Text("মুছে ফেলুন", color = MaterialTheme.colorScheme.error)
-                }
+                ) { Text("মুছে ফেলুন", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text("বাতিল")
-                }
+                TextButton(onClick = { pendingDelete = null }) { Text("বাতিল") }
             }
         )
     }
 }
 
 @Composable
-private fun CloudProductGridCard(
-    product: CloudProductModel,
-    onClick: () -> Unit
-) {
+private fun ProductGridCard(product: ProductEntity, onClick: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -416,12 +377,7 @@ private fun CloudProductGridCard(
                     .aspectRatio(1.15f)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             ) {
-                Image(
-                    painter = painterResource(id = drawableResForKey(product.drawableKey ?: "img_product_lut")),
-                    contentDescription = product.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+                ProductImage(product = product, modifier = Modifier.fillMaxSize())
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -465,7 +421,6 @@ private fun CloudProductGridCard(
                 Text(
                     text = product.name,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -482,9 +437,27 @@ private fun CloudProductGridCard(
 }
 
 @Composable
-private fun CloudProductDetailSheet(
-    product: CloudProductModel,
-    canManage: Boolean,
+private fun ProductImage(product: ProductEntity, modifier: Modifier = Modifier) {
+    if (product.imagePath.isNotEmpty() && File(product.imagePath).exists()) {
+        AsyncImage(
+            model = File(product.imagePath),
+            contentDescription = product.name,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+    } else {
+        Image(
+            painter = painterResource(id = drawableResForKey(product.drawableKey)),
+            contentDescription = product.name,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
+private fun ProductDetailSheet(
+    product: ProductEntity,
     onOrderInApp: () -> Unit,
     onOrderWhatsApp: () -> Unit,
     onEdit: () -> Unit,
@@ -504,12 +477,7 @@ private fun CloudProductDetailSheet(
                 .aspectRatio(16f / 10f)
                 .clip(RoundedCornerShape(20.dp))
         ) {
-            Image(
-                painter = painterResource(id = drawableResForKey(product.drawableKey ?: "img_product_lut")),
-                contentDescription = product.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
+            ProductImage(product = product, modifier = Modifier.fillMaxSize())
         }
 
         Row(
@@ -524,43 +492,14 @@ private fun CloudProductDetailSheet(
             )
             StudioPillTag(
                 text = if (product.inStock) "স্টকে আছে" else "স্টক শেষ",
-                containerColor = if (product.inStock) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.errorContainer
-                },
-                contentColor = if (product.inStock) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onErrorContainer
-                }
+                containerColor = if (product.inStock) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                contentColor = if (product.inStock) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
             )
         }
 
         Text(text = product.name, style = MaterialTheme.typography.headlineSmall)
-        Text(
-            text = formatPriceTaka(product.priceTaka),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.tertiary
-        )
-        Text(
-            text = product.description,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Button(
-            onClick = onOrderInApp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .testTag("product_order_button"),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("অ্যাপে আর কে সানিকে অর্ডার মেসেজ")
-        }
+        Text(text = formatPriceTaka(product.priceTaka), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.tertiary)
+        Text(text = product.description, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Button(
             onClick = onOrderWhatsApp,
@@ -579,47 +518,58 @@ private fun CloudProductDetailSheet(
             Text("WhatsApp-এ অর্ডার ($OWNER_WHATSAPP_RAW)")
         }
 
-        if (canManage) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+        Button(
+            onClick = onOrderInApp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .testTag("product_order_button"),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("অ্যাপে মেসেজ তৈরি করুন")
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
+                Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("এডিট")
+            }
+            OutlinedButton(
+                onClick = onDelete,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp)
             ) {
-                OutlinedButton(
-                    onClick = onEdit,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("এডিট")
-                }
-                OutlinedButton(
-                    onClick = onDelete,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("মুছে ফেলুন")
-                }
+                Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("মুছে ফেলুন")
             }
         }
     }
 }
 
 @Composable
-private fun CloudProductEditorSheet(
-    existing: CloudProductModel?,
+private fun ProductEditorSheet(
+    existing: ProductEntity?,
     onDismiss: () -> Unit,
-    onSave: (name: String, category: String, price: Double, desc: String, inStock: Boolean, drawableKey: String) -> Unit
+    onSave: (name: String, category: String, price: Double, desc: String, inStock: Boolean, imageUri: Uri?) -> Unit
 ) {
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var category by remember { mutableStateOf(existing?.category ?: "প্রিসেট ও লুট") }
     var priceText by remember { mutableStateOf(existing?.priceTaka?.toLong()?.toString() ?: "") }
     var description by remember { mutableStateOf(existing?.description ?: "") }
     var inStock by remember { mutableStateOf(existing?.inStock ?: true) }
-    var selectedArtwork by remember { mutableStateOf(existing?.drawableKey ?: "img_product_lut") }
+    var pickedImageUri by remember { mutableStateOf<Uri?>(null) }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri -> if (uri != null) pickedImageUri = uri }
 
     val selectableCats = remember { shopCategories.drop(1) }
 
@@ -636,37 +586,37 @@ private fun CloudProductEditorSheet(
             style = MaterialTheme.typography.headlineSmall
         )
 
-        Text(
-            text = "কভার ছবি বাছাই করুন",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(artworkChoices) { (key, label) ->
-                val selected = selectedArtwork == key
-                Column(
-                    modifier = Modifier
-                        .width(104.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { selectedArtwork = key },
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Image(
-                        painter = painterResource(id = drawableResForKey(key)),
-                        contentDescription = label,
-                        contentScale = ContentScale.Crop,
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(148.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable {
+                    imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            when {
+                pickedImageUri != null -> AsyncImage(
+                    model = pickedImageUri,
+                    contentDescription = "নির্বাচিত পণ্যের ছবি",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                existing != null -> ProductImage(product = existing, modifier = Modifier.fillMaxSize())
+                else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(68.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .border(
-                                width = if (selected) 2.5.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                shape = RoundedCornerShape(14.dp)
-                            )
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(text = label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("পণ্যের ছবি নির্বাচন করুন", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -676,9 +626,7 @@ private fun CloudProductEditorSheet(
             onValueChange = { name = it },
             label = { Text("পণ্যের নাম *") },
             singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("product_name_input")
+            modifier = Modifier.fillMaxWidth().testTag("product_name_input")
         )
 
         OutlinedTextField(
@@ -687,23 +635,13 @@ private fun CloudProductEditorSheet(
             label = { Text("দাম (টাকা ৳) *") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("product_price_input")
+            modifier = Modifier.fillMaxWidth().testTag("product_price_input")
         )
 
-        Text(
-            text = "ক্যাটাগরি",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Text("ক্যাটাগরি", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(selectableCats) { cat ->
-                FilterChip(
-                    selected = category == cat,
-                    onClick = { category = cat },
-                    label = { Text(cat) }
-                )
+                FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat) })
             }
         }
 
@@ -721,30 +659,23 @@ private fun CloudProductEditorSheet(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "স্টকে আছে", style = MaterialTheme.typography.titleSmall)
+            Text("স্টকে আছে", style = MaterialTheme.typography.titleSmall)
             Switch(checked = inStock, onCheckedChange = { inStock = it })
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OutlinedButton(
-                onClick = onDismiss,
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(14.dp)
-            ) { Text("বাতিল") }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
+                Text("বাতিল")
+            }
             val parsedPrice = priceText.toDoubleOrNull()
             Button(
                 onClick = {
                     if (name.isNotBlank() && parsedPrice != null && parsedPrice >= 0.0) {
-                        onSave(name, category, parsedPrice, description, inStock, selectedArtwork)
+                        onSave(name, category, parsedPrice, description, inStock, pickedImageUri)
                     }
                 },
                 enabled = name.isNotBlank() && parsedPrice != null,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("product_save_button"),
+                modifier = Modifier.weight(1f).testTag("product_save_button"),
                 shape = RoundedCornerShape(14.dp)
             ) { Text("সেভ করুন") }
         }

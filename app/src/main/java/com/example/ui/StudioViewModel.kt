@@ -9,22 +9,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.R
-import com.example.data.cloud.ChatThreadModel
-import com.example.data.cloud.CloudMessageModel
-import com.example.data.cloud.CloudProductModel
-import com.example.data.cloud.CloudStudioRepository
+import com.example.data.cloud.LocalUserProfile
 import com.example.data.color.ColorGradeState
 import com.example.data.color.ColorMatrixEngine
 import com.example.data.color.ColorPreset
 import com.example.data.local.AppDatabase
+import com.example.data.local.ChatMessageEntity
+import com.example.data.local.ProductEntity
 import com.example.data.local.VaultFileEntity
 import com.example.data.repository.StudioRepository
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestoreException
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -32,10 +26,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -52,28 +42,18 @@ enum class ColorMediaMode(val label: String) {
     VIDEO("ভিডিও কালার")
 }
 
-sealed interface CloudUiState<out T> {
-    data object Loading : CloudUiState<Nothing>
-    data class Success<T>(val data: T) : CloudUiState<T>
-    data class Error(val message: String) : CloudUiState<Nothing>
-}
-
-@OptIn(ExperimentalCoroutinesApi::class)
 class StudioViewModel(
     private val appContext: Application,
-    val currentUserId: String
+    val profile: LocalUserProfile
 ) : ViewModel() {
-    private val localRepo = StudioRepository(
+    private val repository = StudioRepository(
         appContext,
         AppDatabase.getInstance(appContext)
     )
-    private val cloudRepo = CloudStudioRepository(appContext)
 
-    val isOwner: Boolean = cloudRepo.isCurrentUserOwner()
-    val userDisplayName: String = Firebase.auth.currentUser?.displayName
-        ?: Firebase.auth.currentUser?.email?.substringBefore("@")
-        ?: "ব্যবহারকারী"
-    val userEmail: String = Firebase.auth.currentUser?.email ?: ""
+    val isOwner: Boolean = profile.isOwner
+    val userDisplayName: String = profile.name
+    val userContact: String = profile.contact
 
     // Theme & Navigation
     private val _isDarkTheme = MutableStateFlow(true)
@@ -116,75 +96,27 @@ class StudioViewModel(
     private val _vaultFilter = MutableStateFlow("সব")
     val vaultFilter: StateFlow<String> = _vaultFilter.asStateFlow()
 
-    // Chat State (Customer uses own UID; Owner selects customer thread from inbox)
-    private val _activeThreadId = MutableStateFlow(if (isOwner) "" else currentUserId)
-    val activeThreadId: StateFlow<String> = _activeThreadId.asStateFlow()
-
+    // Chat State
     private val _chatDraft = MutableStateFlow("")
     val chatDraft: StateFlow<String> = _chatDraft.asStateFlow()
 
     private val _chatTag = MutableStateFlow("সাধারণ")
     val chatTag: StateFlow<String> = _chatTag.asStateFlow()
 
-    // Local Vault Flow
-    val vaultFiles: StateFlow<List<VaultFileEntity>> = localRepo.vaultFilesFlow
+    // Reactive Room Flows
+    val products: StateFlow<List<ProductEntity>> = repository.productsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Cloud Products StateFlow (Two-tier safe error unwrapping)
-    val cloudProductsState: StateFlow<CloudUiState<List<CloudProductModel>>> =
-        cloudRepo.observeCloudProducts()
-            .map<List<CloudProductModel>, CloudUiState<List<CloudProductModel>>> { CloudUiState.Success(it) }
-            .catch { error ->
-                val fe = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (fe == null && error is CancellationException) throw error
-                emit(CloudUiState.Error((fe ?: error).message ?: "পণ্য লোড করা যায়নি"))
-            }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CloudUiState.Loading)
+    val vaultFiles: StateFlow<List<VaultFileEntity>> = repository.vaultFilesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Cloud Threads StateFlow (Owner sees all; Customer sees own)
-    val threadsState: StateFlow<CloudUiState<List<ChatThreadModel>>> =
-        cloudRepo.observeThreads()
-            .map<List<ChatThreadModel>, CloudUiState<List<ChatThreadModel>>> { CloudUiState.Success(it) }
-            .catch { error ->
-                val fe = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (fe == null && error is CancellationException) throw error
-                emit(CloudUiState.Error((fe ?: error).message ?: "মেসেজ তালিকা লোড করা যায়নি"))
-            }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CloudUiState.Loading)
-
-    // Cloud Messages StateFlow for active thread
-    val messagesState: StateFlow<CloudUiState<List<CloudMessageModel>>> =
-        _activeThreadId
-            .flatMapLatest { threadId ->
-                if (threadId.isBlank()) {
-                    flowOf(CloudUiState.Success(emptyList()))
-                } else {
-                    cloudRepo.observeMessages(threadId)
-                        .map<List<CloudMessageModel>, CloudUiState<List<CloudMessageModel>>> {
-                            CloudUiState.Success(it)
-                        }
-                        .catch { error ->
-                            val fe = generateSequence(error) { it.cause }
-                                .filterIsInstance<FirebaseFirestoreException>()
-                                .firstOrNull()
-                            if (fe == null && error is CancellationException) throw error
-                            emit(CloudUiState.Error((fe ?: error).message ?: "মেসেজ লোড করা যায়নি"))
-                        }
-                }
-            }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CloudUiState.Loading)
+    val messages: StateFlow<List<ChatMessageEntity>> = repository.messagesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
         viewModelScope.launch {
+            repository.ensureStarterData()
             loadSampleBitmap()
-            cloudRepo.syncUserProfile()
-            if (isOwner) {
-                cloudRepo.seedStarterProductsIfOwnerEmpty()
-            }
         }
     }
 
@@ -252,7 +184,7 @@ class StudioViewModel(
         if (_isSavingMedia.value) return
         _isSavingMedia.value = true
         viewModelScope.launch {
-            val result = localRepo.saveBitmapToGallery(bmp, _colorGrade.value, "rksani_color")
+            val result = repository.saveBitmapToGallery(bmp, _colorGrade.value, "rksani_color")
             _isSavingMedia.value = false
             result.onSuccess {
                 emitToast("কালার করা ছবি গ্যালারিতে সেভ হয়েছে!")
@@ -267,34 +199,28 @@ class StudioViewModel(
         _isSavingMedia.value = true
         viewModelScope.launch {
             if (_mediaMode.value == ColorMediaMode.VIDEO && _selectedVideoUri.value != null) {
-                val res = localRepo.importUriToVault(
+                val res = repository.importUriToVault(
                     _selectedVideoUri.value!!,
                     note = "ভিডিও কালার প্রিভিউ (${_colorGrade.value.presetId})"
                 )
                 _isSavingMedia.value = false
-                res.onSuccess {
-                    emitToast("ভিডিও স্থায়ীভাবে ভল্টে সেভ হয়েছে!")
-                }.onFailure {
-                    emitToast("ভল্টে সেভ করা যায়নি")
-                }
+                res.onSuccess { emitToast("ভিডিও স্থায়ীভাবে ভল্টে সেভ হয়েছে!") }
+                    .onFailure { emitToast("ভল্টে সেভ করা যায়নি") }
             } else {
                 val bmp = _photoBitmap.value
                 if (bmp == null) {
                     _isSavingMedia.value = false
                     return@launch
                 }
-                val res = localRepo.saveBitmapToVault(bmp, _colorGrade.value, "rksani_vault")
+                val res = repository.saveBitmapToVault(bmp, _colorGrade.value, "rksani_vault")
                 _isSavingMedia.value = false
-                res.onSuccess {
-                    emitToast("ছবি চিরদিনের জন্য ভল্টে সেভ হয়েছে!")
-                }.onFailure {
-                    emitToast("ভল্টে সেভ করা যায়নি")
-                }
+                res.onSuccess { emitToast("ছবি চিরদিনের জন্য ভল্টে সেভ হয়েছে!") }
+                    .onFailure { emitToast("ভল্টে সেভ করা যায়নি") }
             }
         }
     }
 
-    // --- Cloud Shop Actions ---
+    // --- Shop Actions ---
     fun setShopSearch(query: String) {
         _shopSearch.value = query
     }
@@ -304,145 +230,141 @@ class StudioViewModel(
     }
 
     fun saveProduct(
-        existing: CloudProductModel? = null,
+        existing: ProductEntity? = null,
         name: String,
         category: String,
         priceTaka: Double,
         description: String,
         inStock: Boolean,
-        drawableKey: String = "img_product_lut"
+        imageUri: Uri?
     ) {
         viewModelScope.launch {
-            val res = cloudRepo.saveCloudProduct(
+            val res = repository.saveProduct(
                 existing = existing,
                 name = name,
                 category = category,
                 priceTaka = priceTaka,
                 description = description,
                 inStock = inStock,
-                drawableKey = drawableKey
+                imageUri = imageUri
             )
             res.onSuccess {
-                emitToast(if (existing == null) "নতুন পণ্য ক্লাউড শপে যোগ হয়েছে!" else "পণ্য আপডেট হয়েছে!")
+                emitToast(if (existing == null) "নতুন পণ্য সফলভাবে যোগ হয়েছে!" else "পণ্য আপডেট হয়েছে!")
             }.onFailure {
-                emitToast("পণ্য সেভ করা যায়নি: ${it.localizedMessage ?: "ত্রুটি"}")
+                emitToast("পণ্য সেভ করা যায়নি")
             }
         }
     }
 
-    fun deleteProduct(productId: String) {
+    fun deleteProduct(product: ProductEntity) {
         viewModelScope.launch {
-            val res = cloudRepo.deleteCloudProduct(productId)
-            res.onSuccess {
-                emitToast("পণ্য মুছে ফেলা হয়েছে")
-            }.onFailure {
-                emitToast("পণ্য মুছে ফেলা যায়নি")
-            }
+            repository.deleteProduct(product)
+            emitToast("পণ্য মুছে ফেলা হয়েছে")
         }
     }
 
-    fun orderProductViaChat(product: CloudProductModel) {
+    fun orderProductViaChat(product: ProductEntity) {
         val priceText = if (product.priceTaka % 1.0 == 0.0) "৳${product.priceTaka.toLong()}" else "৳${product.priceTaka}"
-        _chatDraft.value = "আসসালামু আলাইকুম আর কে সানি ভাই, আমি \"${product.name}\" ($priceText) পণ্যটি অর্ডার করতে চাই। বিস্তারিত জানাবেন প্লিজ।"
+        val who = if (userContact.isNotBlank()) " (আমার নাম: $userDisplayName, যোগাযোগ: $userContact)" else ""
+        _chatDraft.value = "আসসালামু আলাইকুম আর কে সানি ভাই, আমি \"${product.name}\" ($priceText) পণ্যটি অর্ডার করতে চাই।$who"
         _chatTag.value = "অর্ডার"
-        if (!isOwner) _activeThreadId.value = currentUserId
         _activeTab.value = StudioTab.CHAT
     }
 
-    // --- Local Permanent Vault Actions ---
+    fun formatWhatsAppMessage(rawText: String): String {
+        val footer = buildString {
+            if (userDisplayName.isNotBlank() || userContact.isNotBlank()) {
+                append("\n\n— ")
+                append(userDisplayName)
+                if (userContact.isNotBlank()) {
+                    append(" (")
+                    append(userContact)
+                    append(")")
+                }
+            }
+        }
+        return rawText.trim() + footer
+    }
+
+    // --- Vault Actions ---
     fun setVaultFilter(filter: String) {
         _vaultFilter.value = filter
     }
 
     fun importFileToVault(uri: Uri, note: String = "") {
         viewModelScope.launch {
-            val res = localRepo.importUriToVault(uri, note)
-            res.onSuccess {
-                emitToast("\"${it.displayName}\" চিরদিনের জন্য ভল্টে সেভ হয়েছে!")
-            }.onFailure {
-                emitToast("ফাইলটি ভল্টে সেভ করা যায়নি")
-            }
+            val res = repository.importUriToVault(uri, note)
+            res.onSuccess { emitToast("\"${it.displayName}\" চিরদিনের জন্য ভল্টে সেভ হয়েছে!") }
+                .onFailure { emitToast("ফাইলটি ভল্টে সেভ করা যায়নি") }
         }
     }
 
     fun toggleVaultPin(entity: VaultFileEntity) {
-        viewModelScope.launch { localRepo.toggleVaultPin(entity) }
+        viewModelScope.launch { repository.toggleVaultPin(entity) }
     }
 
     fun updateVaultNote(id: Long, note: String) {
         viewModelScope.launch {
-            localRepo.updateVaultNote(id, note)
+            repository.updateVaultNote(id, note)
             emitToast("নোট আপডেট হয়েছে")
         }
     }
 
     fun exportVaultFile(entity: VaultFileEntity) {
         viewModelScope.launch {
-            val res = localRepo.exportVaultFileToDownloads(entity)
-            res.onSuccess {
-                emitToast("ফাইলটি Downloads/RK_Sani_Vault ফোল্ডারে কপি হয়েছে!")
-            }.onFailure {
-                emitToast("ফাইল কপি করা যায়নি")
-            }
+            val res = repository.exportVaultFileToDownloads(entity)
+            res.onSuccess { emitToast("ফাইলটি Downloads/RK_Sani_Vault ফোল্ডারে কপি হয়েছে!") }
+                .onFailure { emitToast("ফাইল কপি করা যায়নি") }
         }
     }
 
     fun deleteVaultFile(entity: VaultFileEntity) {
         viewModelScope.launch {
-            localRepo.deleteVaultFile(entity)
+            repository.deleteVaultFile(entity)
             emitToast("ফাইল ভল্ট থেকে মুছে ফেলা হয়েছে")
         }
     }
 
-    fun buildShareFileIntent(entity: VaultFileEntity): Intent? = localRepo.shareFileIntent(entity)
-    fun buildOpenFileIntent(entity: VaultFileEntity): Intent? = localRepo.openFileIntent(entity)
-    fun buildShareTextIntent(text: String): Intent = localRepo.shareTextIntent(text)
+    fun buildShareFileIntent(entity: VaultFileEntity): Intent? = repository.shareFileIntent(entity)
+    fun buildOpenFileIntent(entity: VaultFileEntity): Intent? = repository.openFileIntent(entity)
+    fun buildShareTextIntent(text: String): Intent = repository.shareTextIntent(text)
 
-    // --- Cloud Chat & Owner Inbox Actions ---
-    fun openThread(threadId: String) {
-        _activeThreadId.value = threadId
-        if (isOwner && threadId.isNotBlank()) {
-            viewModelScope.launch {
-                cloudRepo.markThreadReadByOwner(threadId)
-            }
-        }
-    }
-
-    fun closeOwnerThread() {
-        if (isOwner) {
-            _activeThreadId.value = ""
-        }
-    }
-
+    // --- Chat Actions ---
     fun setChatDraft(text: String) {
         _chatDraft.value = text
     }
 
-    fun sendChatMessage(text: String) {
-        val targetThread = _activeThreadId.value
-        if (targetThread.isBlank() || text.isBlank()) return
-        val tag = _chatTag.value.takeIf { it != "সাধারণ" }
+    fun sendChatMessage(
+        text: String,
+        attachmentUri: Uri? = null,
+        vaultAttachment: VaultFileEntity? = null
+    ) {
+        if (text.isBlank() && attachmentUri == null && vaultAttachment == null) return
+        val tag = _chatTag.value
         viewModelScope.launch {
-            val res = cloudRepo.sendCloudMessage(
-                threadId = targetThread,
-                text = text,
-                tag = tag
+            val res = repository.sendMessage(
+                text = text.ifBlank { vaultAttachment?.displayName ?: "সংযুক্ত ফাইল" },
+                tag = tag,
+                attachmentUri = attachmentUri,
+                existingVaultAttachment = vaultAttachment
             )
             res.onSuccess {
                 _chatDraft.value = ""
                 _chatTag.value = "সাধারণ"
             }.onFailure {
-                emitToast("মেসেজ পাঠানো যায়নি: ${it.localizedMessage ?: "ইন্টারনেট যাচাই করুন"}")
+                emitToast("মেসেজ সংরক্ষণ করা যায়নি")
             }
         }
     }
 
-    fun deleteChatMessage(messageId: String) {
-        val targetThread = _activeThreadId.value
-        if (targetThread.isBlank()) return
+    fun deleteChatMessage(message: ChatMessageEntity) {
+        viewModelScope.launch { repository.deleteMessage(message) }
+    }
+
+    fun clearChatThread() {
         viewModelScope.launch {
-            val res = cloudRepo.deleteCloudMessage(targetThread, messageId)
-            res.onFailure { emitToast("মেসেজ মুছে ফেলা যায়নি") }
+            repository.clearChat()
+            emitToast("চ্যাট নতুন করে শুরু হয়েছে")
         }
     }
 
@@ -456,11 +378,11 @@ class StudioViewModel(
 
     class Factory(
         private val appContext: Application,
-        private val userId: String
+        private val profile: LocalUserProfile
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return StudioViewModel(appContext, userId) as T
+            return StudioViewModel(appContext, profile) as T
         }
     }
 }

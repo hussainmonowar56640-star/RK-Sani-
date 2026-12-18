@@ -91,8 +91,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.credentials.CredentialManager
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.cloud.WhatsAppHelper
@@ -100,7 +98,6 @@ import com.example.data.color.ColorGradeState
 import com.example.data.color.ColorMatrixEngine
 import com.example.data.color.ColorPreset
 import com.example.data.color.ColorPresets
-import com.example.ui.CloudUiState
 import com.example.ui.ColorMediaMode
 import com.example.ui.StudioTab
 import com.example.ui.StudioViewModel
@@ -113,20 +110,19 @@ import kotlin.math.roundToInt
 fun StudioScreen(
     viewModel: StudioViewModel,
     contentPadding: PaddingValues,
+    onSignOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
     val isDark by viewModel.isDarkTheme.collectAsStateWithLifecycle()
     val mediaMode by viewModel.mediaMode.collectAsStateWithLifecycle()
     val photoBitmap by viewModel.photoBitmap.collectAsStateWithLifecycle()
     val selectedVideoUri by viewModel.selectedVideoUri.collectAsStateWithLifecycle()
     val grade by viewModel.colorGrade.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSavingMedia.collectAsStateWithLifecycle()
-    val productsState by viewModel.cloudProductsState.collectAsStateWithLifecycle()
+    val products by viewModel.products.collectAsStateWithLifecycle()
     val vaultFiles by viewModel.vaultFiles.collectAsStateWithLifecycle()
-    val productCount = (productsState as? CloudUiState.Success)?.data?.size ?: 0
+    val productCount = products.size
 
     var showOriginal by remember { mutableStateOf(false) }
 
@@ -164,11 +160,11 @@ fun StudioScreen(
                 vaultCount = vaultFiles.size,
                 isOwner = viewModel.isOwner,
                 onToggleTheme = viewModel::toggleTheme,
-                onSignOut = { performSignOut(credentialManager, scope) },
+                onSignOut = onSignOut,
                 onWhatsApp = {
                     WhatsAppHelper.openOwnerWhatsApp(
                         context,
-                        "আসসালামু আলাইকুম আর কে সানি ভাই, আমি আপনার স্টুডিও অ্যাপ থেকে যোগাযোগ করছি।"
+                        viewModel.formatWhatsAppMessage("আসসালামু আলাইকুম আর কে সানি ভাই, আমি আপনার স্টুডিও অ্যাপ থেকে যোগাযোগ করছি।")
                     )
                 },
                 onJumpTab = viewModel::selectTab

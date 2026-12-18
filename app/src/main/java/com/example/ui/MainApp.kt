@@ -62,7 +62,10 @@ private val destinations = listOf(
 )
 
 @Composable
-fun MainApp(viewModel: StudioViewModel) {
+fun MainApp(
+    viewModel: StudioViewModel,
+    onSignOut: () -> Unit
+) {
     val activeTab by viewModel.activeTab.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -115,6 +118,7 @@ fun MainApp(viewModel: StudioViewModel) {
                         activeTab = activeTab,
                         viewModel = viewModel,
                         contentPadding = PaddingValues(0.dp),
+                        onSignOut = onSignOut,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -156,6 +160,7 @@ fun MainApp(viewModel: StudioViewModel) {
                     activeTab = activeTab,
                     viewModel = viewModel,
                     contentPadding = innerPadding,
+                    onSignOut = onSignOut,
                     modifier = Modifier
                         .fillMaxSize()
                         .statusBarsPadding()
@@ -170,6 +175,7 @@ private fun TabContent(
     activeTab: StudioTab,
     viewModel: StudioViewModel,
     contentPadding: PaddingValues,
+    onSignOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Crossfade(
@@ -179,7 +185,11 @@ private fun TabContent(
         modifier = modifier
     ) { tab ->
         when (tab) {
-            StudioTab.STUDIO -> StudioScreen(viewModel = viewModel, contentPadding = contentPadding)
+            StudioTab.STUDIO -> StudioScreen(
+                viewModel = viewModel,
+                contentPadding = contentPadding,
+                onSignOut = onSignOut
+            )
             StudioTab.SHOP -> ShopScreen(viewModel = viewModel, contentPadding = contentPadding)
             StudioTab.VAULT -> VaultScreen(viewModel = viewModel, contentPadding = contentPadding)
             StudioTab.CHAT -> ChatScreen(viewModel = viewModel, contentPadding = contentPadding)

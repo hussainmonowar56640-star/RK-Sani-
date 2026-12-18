@@ -1,6 +1,6 @@
 {
   "name": "আর কে সানি",
-  "description": "জিমেইল লগইনসহ ফটো ও ভিডিও কালার এডিটিং, ক্লাউড শপ, স্থায়ী ফাইল ভল্ট, মালিক ইনবক্স ও WhatsApp (9365527791) সাপোর্ট।",
+  "description": "ফোন বা জিমেইল প্রোফাইলসহ ফটো ও ভিডিও কালার এডিটিং, প্রোডাক্ট শপ, স্থায়ী ফাইল ভল্ট, লোকাল ইনবক্স ও সরাসরি WhatsApp (9365527791) মেসেজিং।",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -3,12 +3,6 @@ package com.example.data.cloud
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.util.Log
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestoreException
-import kotlinx.coroutines.CancellationException
-import org.json.JSONArray
-import org.json.JSONObject
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
@@ -16,49 +10,55 @@ const val OWNER_EMAIL = "hussainmonowar56640@gmail.com"
 const val OWNER_WHATSAPP_RAW = "9365527791"
 const val OWNER_WHATSAPP_E164 = "919365527791" // India country code +91
 
-enum class OperationType(val value: String) {
-    CREATE("create"),
-    UPDATE("update"),
-    DELETE("delete"),
-    LIST("list"),
-    GET("get"),
-    WRITE("write"),
-}
+data class LocalUserProfile(
+    val name: String,
+    val contact: String, // Phone number or Gmail
+    val isOwner: Boolean = false
+)
 
-fun handleFirestoreError(exception: Throwable, operationType: OperationType, path: String?): String {
-    val causes = generateSequence(exception) { it.cause }
-    val rootError = causes.firstOrNull { it is FirebaseFirestoreException }
-        ?: causes.firstOrNull { it !is CancellationException }
-        ?: exception
+object LocalSessionStore {
+    private const val PREFS_NAME = "rk_sani_session"
+    private const val KEY_NAME = "user_name"
+    private const val KEY_CONTACT = "user_contact"
+    private const val KEY_LOGGED_IN = "is_logged_in"
 
-    val auth = FirebaseAuth.getInstance()
-    val currentUser = auth.currentUser
-
-    val providerInfoList = currentUser?.providerData?.map { provider ->
-        JSONObject().apply {
-            put("providerId", provider.providerId)
-            put("email", provider.email)
-        }
-    } ?: emptyList()
-
-    val authInfoJson = JSONObject().apply {
-        put("userId", currentUser?.uid)
-        put("email", currentUser?.email)
-        put("emailVerified", currentUser?.isEmailVerified)
-        put("tenantId", currentUser?.tenantId)
-        put("providerInfo", JSONArray(providerInfoList))
+    fun load(context: Context): LocalUserProfile? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_LOGGED_IN, false)) return null
+        val name = prefs.getString(KEY_NAME, "")?.trim().orEmpty()
+        val contact = prefs.getString(KEY_CONTACT, "")?.trim().orEmpty()
+        if (name.isEmpty() && contact.isEmpty()) return null
+        return LocalUserProfile(
+            name = name.ifEmpty { contact.substringBefore("@").ifEmpty { "গ্রাহক" } },
+            contact = contact,
+            isOwner = contact.equals(OWNER_EMAIL, ignoreCase = true) ||
+                contact.filter { it.isDigit() }.endsWith(OWNER_WHATSAPP_RAW)
+        )
     }
 
-    val errorInfoJson = JSONObject().apply {
-        put("error", rootError.message ?: rootError.toString())
-        put("operationType", operationType.value)
-        put("path", path)
-        put("authInfo", authInfoJson)
+    fun save(context: Context, name: String, contact: String): LocalUserProfile {
+        val cleanName = name.trim().ifEmpty { contact.trim().substringBefore("@").ifEmpty { "গ্রাহক" } }
+        val cleanContact = contact.trim()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_NAME, cleanName)
+            .putString(KEY_CONTACT, cleanContact)
+            .putBoolean(KEY_LOGGED_IN, true)
+            .apply()
+        return LocalUserProfile(
+            name = cleanName,
+            contact = cleanContact,
+            isOwner = cleanContact.equals(OWNER_EMAIL, ignoreCase = true) ||
+                cleanContact.filter { it.isDigit() }.endsWith(OWNER_WHATSAPP_RAW)
+        )
     }
 
-    val jsonString = errorInfoJson.toString()
-    Log.e("FirestoreError", "Firestore Error: $jsonString")
-    return jsonString
+    fun clear(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .apply()
+    }
 }
 
 object WhatsAppHelper {
