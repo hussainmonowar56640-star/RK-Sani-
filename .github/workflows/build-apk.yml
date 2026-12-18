@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -21,7 +24,26 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Ensure debug.keystore exists for CI debug build
+      - name: Restore google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+              echo "Restored app/google-services.json from GitHub Secret."
+            else
+              echo "### ⚠️ একটি ছোট ফাইল বাকি আছে: \`app/google-services.json\`" >> "$GITHUB_STEP_SUMMARY"
+              echo "1. GitHub রিপোজিটরিতে **Settings → Secrets and variables → Actions → New repository secret**" >> "$GITHUB_STEP_SUMMARY"
+              echo "2. **Name:** \`GOOGLE_SERVICES_JSON\` দিন" >> "$GITHUB_STEP_SUMMARY"
+              echo "3. **Secret:** \`app/google-services.json\` ফাইলের পুরো লেখা পেস্ট করে **Add secret** চাপুন" >> "$GITHUB_STEP_SUMMARY"
+              echo "4. এরপর **Actions → Build RK Sani Studio APK → Run workflow** চাপুন।" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::Missing app/google-services.json. Add it to app/google-services.json OR create repo secret GOOGLE_SERVICES_JSON."
+              exit 1
+            fi
+          fi
+
+      - name: Prepare debug.keystore & print SHA-1
         run: |
           if [ ! -f debug.keystore ]; then
             keytool -genkeypair -v -keystore debug.keystore \
@@ -29,9 +51,12 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+          SHA1=$(keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | awk -F'SHA1: ' '/SHA1:/{print $2}')
+          echo "### 🔑 Google Sign-In SHA-1 (যদি লগইনে দরকার হয়)" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`$SHA1\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: ./gradlew :app:assembleDebug --no-daemon --no-build-cache
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -39,3 +64,13 @@ jobs:
           name: RK-Sani-Studio-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish direct APK download in Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: RK Sani Studio APK (Direct Download)
+          body: নিচে থাকা **app-debug.apk** ফাইলে ট্যাপ করলেই সরাসরি ফোনে ডাউনলোড ও ইনস্টল করতে পারবেন।
+          files: app/build/outputs/apk/debug/app-debug.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
