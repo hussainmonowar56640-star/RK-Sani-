@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="vault_files" path="vault/" />
+    <files-path name="product_images" path="products/" />
+    <files-path name="chat_attachments" path="chat/" />
+    <cache-path name="shared_media" path="shared/" />
+</paths>

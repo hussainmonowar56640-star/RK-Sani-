@@ -1,0 +1,84 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile stored per user UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "User display name from Google Sign-In." },
+        "email": { "type": "string", "description": "User verified Google email (PII)." },
+        "photoUrl": { "type": "string", "description": "Optional Google profile photo URL." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Direct messaging thread between a customer and app owner RK Sani.",
+      "type": "object",
+      "properties": {
+        "customerUid": { "type": "string", "description": "Customer Firebase Auth UID matching threadId." },
+        "customerName": { "type": "string", "description": "Customer display name." },
+        "customerEmail": { "type": "string", "description": "Customer email visible only to customer and owner." },
+        "lastMessage": { "type": "string", "description": "Preview text of latest message." },
+        "lastSenderRole": { "type": "string", "enum": ["customer", "owner"], "description": "Role of sender of latest message." },
+        "unreadByOwner": { "type": "number", "description": "Count of unread customer messages for owner inbox." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["customerUid", "customerName", "customerEmail", "lastMessage", "lastSenderRole", "unreadByOwner", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Single immutable message inside a customer-owner thread.",
+      "type": "object",
+      "properties": {
+        "customerUid": { "type": "string", "description": "Owning thread customer UID." },
+        "senderUid": { "type": "string", "description": "Firebase Auth UID of sender." },
+        "senderName": { "type": "string", "description": "Sender display name." },
+        "senderRole": { "type": "string", "enum": ["customer", "owner"], "description": "Role of message sender." },
+        "text": { "type": "string", "description": "Message text content." },
+        "tag": { "type": "string", "description": "Optional category tag such as order or general." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["customerUid", "senderUid", "senderName", "senderRole", "text", "createdAt"]
+    },
+    "ShopProduct": {
+      "title": "ShopProduct",
+      "description": "Product listed in RK Sani Studio marketplace (no PII).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Creator Firebase Auth UID." },
+        "name": { "type": "string", "description": "Product title." },
+        "category": { "type": "string", "description": "Product category label." },
+        "priceTaka": { "type": "number", "description": "Price in BDT/Taka." },
+        "description": { "type": "string", "description": "Product description." },
+        "drawableKey": { "type": "string", "description": "Optional bundled visual key." },
+        "inStock": { "type": "boolean", "description": "Whether product is currently in stock." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "name", "category", "priceTaka", "description", "inStock", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private user profiles accessible only to the user and verified owner admin."
+    },
+    "/threads/{threadId}": {
+      "schema": { "$ref": "ChatThread" },
+      "description": "Customer-owner chat thread metadata keyed by customer UID."
+    },
+    "/threads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "ChatMessage" },
+      "description": "Chat messages between a customer and owner RK Sani."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "ShopProduct" },
+      "description": "Marketplace products created by owner or signed-in sellers."
+    }
+  }
+}

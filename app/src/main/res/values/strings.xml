@@ -1,0 +1,64 @@
+<resources>
+    <string name="app_name">আর কে সানি</string>
+    <string name="owner_name">আর কে সানি</string>
+    <string name="owner_role">অ্যাপ মালিক ও কালার আর্টিস্ট</string>
+    <string name="studio_tagline">লগইন ছাড়াই ফটো-ভিডিও কালার, শপ, ভল্ট ও সরাসরি মেসেজ</string>
+
+    <string name="nav_studio">স্টুডিও</string>
+    <string name="nav_shop">দোকান</string>
+    <string name="nav_vault">ভল্ট</string>
+    <string name="nav_chat">মেসেজ</string>
+
+    <string name="studio_hero_badge">ক্রিয়েটিভ স্টুডিও</string>
+    <string name="studio_mode_photo">ফটো কালার</string>
+    <string name="studio_mode_video">ভিডিও কালার</string>
+    <string name="pick_photo">গ্যালারি থেকে ছবি</string>
+    <string name="pick_video">গ্যালারি থেকে ভিডিও</string>
+    <string name="use_sample">নমুনা ছবি</string>
+    <string name="save_to_gallery">গ্যালারিতে সেভ</string>
+    <string name="save_to_vault">ভল্টে চিরদিন সেভ</string>
+    <string name="reset_colors">রিসেট</string>
+    <string name="compare_original">আসল দেখুন</string>
+    <string name="video_filter_note">ভিডিওর ওপর লাইভ কালার প্রিভিউ চালু আছে। মূল ভিডিওটি ভল্টে চিরদিনের জন্য সেভ করতে পারেন।</string>
+    <string name="adjust_brightness">উজ্জ্বলতা</string>
+    <string name="adjust_contrast">কনট্রাস্ট</string>
+    <string name="adjust_saturation">স্যাচুরেশন</string>
+    <string name="adjust_warmth">উষ্ণতা</string>
+    <string name="adjust_tint">রঙের টোন</string>
+    <string name="adjust_vignette">ভিনেট</string>
+
+    <string name="shop_title">আর কে সানি শপ</string>
+    <string name="shop_subtitle">পণ্য দেখুন, বিক্রি করুন এবং সরাসরি অর্ডার করুন</string>
+    <string name="shop_search_hint">পণ্য খুঁজুন…</string>
+    <string name="add_product">পণ্য যোগ করুন</string>
+    <string name="order_via_message">অর্ডার মেসেজ পাঠান</string>
+    <string name="in_stock">স্টকে আছে</string>
+    <string name="out_of_stock">স্টক শেষ</string>
+    <string name="shop_empty_title">কোনো পণ্য পাওয়া যায়নি</string>
+    <string name="shop_empty_desc">নতুন পণ্য বিক্রি করতে নিচের যোগ বাটনে ট্যাপ করুন।</string>
+
+    <string name="vault_title">স্থায়ী ফাইল ভল্ট</string>
+    <string name="vault_subtitle">ফোন মেমোরিতে নিরাপদে চিরদিনের জন্য সংরক্ষিত</string>
+    <string name="vault_add_media">ফটো / ভিডিও</string>
+    <string name="vault_add_file">যেকোনো ফাইল</string>
+    <string name="vault_empty_title">ভল্ট এখনো খালি</string>
+    <string name="vault_empty_desc">প্রিয় ছবি, ভিডিও, পিডিএফ বা দরকারি ফাইল এখানে চিরদিনের জন্য সেভ করে রাখুন।</string>
+    <string name="vault_delete_confirm_title">ফাইলটি মুছে ফেলবেন?</string>
+    <string name="vault_delete_confirm_desc">মুছে ফেললে ভল্ট থেকে স্থায়ীভাবে সরে যাবে।</string>
+
+    <string name="chat_title">আর কে সানি</string>
+    <string name="chat_subtitle">অ্যাপ মালিক • লগইন ছাড়াই বার্তা</string>
+    <string name="chat_input_hint">আর কে সানিকে মেসেজ লিখুন…</string>
+    <string name="chat_send">পাঠান</string>
+    <string name="chat_local_notice">লগইন ছাড়াই আপনার মেসেজগুলো এই ফোনে সংরক্ষিত থাকে। বাইরে পাঠাতে শেয়ার বাটনে ট্যাপ করুন।</string>
+    <string name="chat_share_external">বাইরে পাঠান</string>
+
+    <string name="action_save">সেভ করুন</string>
+    <string name="action_cancel">বাতিল</string>
+    <string name="action_delete">মুছে ফেলুন</string>
+    <string name="action_edit">এডিট</string>
+    <string name="action_share">শেয়ার</string>
+    <string name="action_open">খুলুন</string>
+    <string name="action_export">ডাউনলোডে কপি</string>
+    <string name="action_close">বন্ধ করুন</string>
+</resources>
